@@ -189,15 +189,65 @@ def attention(visits, results, lines, targets, now):
     return pd.DataFrame(items, columns=["Party", "Brand", "What is wrong", "What to do next"])
 
 
+def followup_queue(visits, results, shop_visits_df, now):
+    """All shops that did not order yet and have a scheduled follow-up (from Update or Salesman Sheet)."""
+    now = pd.Timestamp(now)
+    rows = []
+
+    if not results.empty:
+        party_map = dict(zip(visits["visit_id"], visits["party"])) if not visits.empty else {}
+        for _, r in results[results["result"].isin(c.FOLLOWUP_STATUSES) & results["next_date"].notna()].iterrows():
+            due = pd.Timestamp(r["next_date"])
+            diff = (due - now).days
+            when = "Overdue" if diff < 0 else ("Today" if diff == 0 else f"In {diff}d")
+            rows.append({
+                "Party": r["party"] or party_map.get(r["visit_id"], r["visit_id"]),
+                "Brand / Category": r["brand"],
+                "Status": r["result"],
+                "Follow-up": due,
+                "Due": f"{when} ({day(due)})",
+                "Source": "Visit plan",
+                "Note": r["note"] or "",
+            })
+
+    if shop_visits_df is not None and not shop_visits_df.empty:
+        for _, r in shop_visits_df[shop_visits_df["result"].isin(c.FOLLOWUP_STATUSES) & shop_visits_df["next_date"].notna()].iterrows():
+            due = pd.Timestamp(r["next_date"])
+            diff = (due - now).days
+            when = "Overdue" if diff < 0 else ("Today" if diff == 0 else f"In {diff}d")
+            rows.append({
+                "Party": r["shop_name"] or r["place_id"],
+                "Brand / Category": r["category"] or r["brand_discussed"],
+                "Status": r["result"],
+                "Follow-up": due,
+                "Due": f"{when} ({day(due)})",
+                "Source": "Salesman sheet",
+                "Note": r["note"] or "",
+            })
+
+    if not rows:
+        return pd.DataFrame(columns=["Party", "Brand / Category", "Status", "Due", "Source", "Note"])
+    df = pd.DataFrame(rows).sort_values("Follow-up").drop(columns=["Follow-up"])
+    return df.reset_index(drop=True)
+
+
 # ---------- page parts ----------
 CSS = """<style>
+@keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
 .block-container {padding-top: 3rem; max-width: 1280px}
-.accent {height: 4px; border-radius: 2px; margin: -.4rem 0 1rem}
+.accent {height: 4px; border-radius: 2px; margin: -.4rem 0 1rem; transition: width 0.35s ease}
 .kpis {display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin-bottom: 1.25rem}
-.kpi {border: 1px solid #e7e7e7; border-radius: 8px; padding: 12px 11px; background: #fff}
+.kpi {border: 1px solid #e7e7e7; border-radius: 8px; padding: 12px 11px; background: #fff;
+      animation: fadeSlideUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease}
+.kpi:hover {transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.06); border-color: #d0d0d0}
 .kpi span, .kpi small {display: block; color: #666; font-size: .82rem; line-height: 1.3}
 .kpi b {display: block; font-size: 1.35rem; font-weight: 600; white-space: nowrap; color: #191919}
-table.sides {width: 100%; border-collapse: collapse; margin-bottom: 1rem}
+[data-testid="stPlotlyChart"], [data-testid="stDataFrame"] {animation: fadeSlideUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) both}
+table.sides {width: 100%; border-collapse: collapse; margin-bottom: 1rem; animation: fadeSlideUp 0.38s ease both}
 table.sides th, table.sides td {padding: 9px 14px; border: 0; border-bottom: 1px solid #e7e7e7; text-align: right}
 table.sides th:first-child, table.sides td:first-child {text-align: left; color: #666; font-weight: 400}
 table.sides td {font-variant-numeric: tabular-nums; font-size: 1.05rem}
@@ -219,8 +269,8 @@ def kpis(items):
         for a, b, n in items) + "</div>")
 
 
-def chart(fig):
-    st.plotly_chart(fig, theme=None, config={"displayModeBar": False, "scrollZoom": False})
+def chart(fig, scroll_zoom=False):
+    st.plotly_chart(fig, theme=None, config={"displayModeBar": scroll_zoom, "scrollZoom": scroll_zoom})
 
 
 def table(df, **kwargs):
@@ -254,6 +304,15 @@ def sidebar(plan, results):
                 st.error("Close january_plan.xlsx in Excel, then try again.")
         if st.session_state.pop("uploaded", False):
             st.success("The new plan is in use. Your saved results were not touched.")
+        if c.DB_FILE.exists():
+            st.divider()
+            st.download_button(
+                "Download DB backup",
+                c.DB_FILE.read_bytes(),
+                f"sales_backup_{today()}.db",
+                mime="application/x-sqlite3",
+                width="stretch",
+            )
 
 
 def filtered(df):

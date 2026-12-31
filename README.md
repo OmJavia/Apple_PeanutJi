@@ -19,15 +19,22 @@ python3 -m venv .venv
 ## Start
 | | Command |
 |---|---|
-| Windows | `.venv\Scripts\python -m streamlit run app.py` |
-| Mac | `.venv/bin/python -m streamlit run app.py` |
+| Windows | `.venv\Scripts\python -m uvicorn app:app` |
+| Mac | `.venv/bin/python -m uvicorn app:app` |
 
-It opens at http://localhost:8501. Press Ctrl+C in the terminal to stop it. The maps need internet.
+Then open http://localhost:8000. Press Ctrl+C in the terminal to stop it. The maps need internet.
 
 ## Each day
 1. **Home** shows today's visits and what needs attention.
 2. **Update**: choose the visit and save a result for each brand. Saving again corrects it. To undo a result, choose Not visited and save.
 3. **Get latest from Google Sheet** in the sidebar brings in what others typed in the shared Sheet. You can also upload an Excel copy. The old plan goes to `data/backups`. Saved results are never deleted.
+
+## Download data by category
+Open **Download Data**, choose one category or several, then choose a Google Sheet link, a PDF or an Excel file. Several categories come together in one file, with a tab (or a PDF section) for each.
+
+The Google Sheet link needs your permission once. Press **Get Google Sheet link** and follow the steps on the page. The link it saves is in a file named `.indore_google_script` in your home folder. Keep it private. New sheets are in your own Drive, and only you can open them until you press Share.
+
+A filled sheet (downloaded from Google as Excel, or the Excel file itself) goes back in on **Shop Map & Sheet**. A row that says nothing new is skipped, so an old copy can't undo a newer update.
 
 ## The shared Google Sheet
 Others fill in the Sheet, and the dashboard reads it. Nothing typed in the dashboard goes back to the Sheet, so company costs and margins stay on this computer. The link is `GOOGLE_SHEET` in `config.py`.
@@ -52,4 +59,4 @@ Windows: `.venv\Scripts\python -m pytest`. Mac: `.venv/bin/python -m pytest`.
 The tests in `tests/test_january_plan.py` compare your real file with the agreed numbers. If one fails, the file has changed.
 
 ## Where things are
-`config.py` fixed facts, colours and targets · `loader.py` reads Excel · `db.py` saved results · `common.py` calculations and shared page parts · `charts.py` charts · `places.py` Apify search · `app.py` Home and menu · `pages/` the other pages
+`config.py` fixed facts, colours and targets · `loader.py` reads Excel · `db.py` saved results · `common.py` calculations and shared page parts · `charts.py` charts · `sales_sheet.py` the salesman's sheet · `downloads.py` PDF and Google Sheet link · `places.py` Apify search · `app.py` and `templates/` the web app · `pages/` the older Streamlit pages

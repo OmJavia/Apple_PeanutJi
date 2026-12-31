@@ -9,6 +9,7 @@ def _style(fig, height):
         height=height, margin=dict(l=0, r=0, t=8, b=0), paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
         font=dict(family="Source Sans Pro, Segoe UI, Arial, sans-serif", size=14, color=INK),
         hoverlabel=dict(bgcolor="#ffffff", font_color=INK, bordercolor=GRID),
+        transition=dict(duration=450, easing="cubic-in-out"),
         legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, title=None))
     return fig
 
@@ -49,3 +50,49 @@ def area_map(places, color):
         hovertemplate="%{text}<br>%{customdata} places<extra></extra>"))
     fig.update_layout(map=dict(style="open-street-map", center=dict(lat=22.685, lon=75.822), zoom=9.7))
     return _style(fig, 430)
+
+
+def shop_map(shops, colors, group_col="type", center=None, zoom=10.8):
+    """Interactive color-coded map of individual shops. Each category/status gets its own trace & legend toggle."""
+    fig = go.Figure()
+    if not shops.empty:
+        for group, color in colors.items():
+            sub = shops[shops[group_col] == group]
+            if sub.empty:
+                continue
+            custom = list(zip(
+                sub["name"],
+                sub["type"],
+                sub["area"],
+                sub["phone"].fillna("No phone"),
+                sub["visit_status"] if "visit_status" in sub else ["Not visited"] * len(sub),
+                sub["address"].fillna(""),
+            ))
+            fig.add_trace(go.Scattermap(
+                name=f"{group} ({len(sub)})",
+                lat=sub["lat"],
+                lon=sub["lon"],
+                customdata=custom,
+                mode="markers",
+                marker=dict(size=10, color=color, opacity=0.88),
+                hovertemplate=(
+                    "<b>%{customdata[0]}</b><br>"
+                    "Category: %{customdata[1]}<br>"
+                    "Area: %{customdata[2]}<br>"
+                    "Phone: %{customdata[3]}<br>"
+                    "Status: %{customdata[4]}<br>"
+                    "<span style='color:#666'>%{customdata[5]}</span>"
+                    "<extra></extra>"
+                ),
+            ))
+    if center is None:
+        center = dict(
+            lat=float(shops["lat"].mean()) if len(shops) else 22.7196,
+            lon=float(shops["lon"].mean()) if len(shops) else 75.8577,
+        )
+    fig.update_layout(
+        map=dict(style="open-street-map", center=center, zoom=zoom),
+        hovermode="closest",
+        uirevision=f"{group_col}-{center['lat']:.3f}-{center['lon']:.3f}-{zoom}",
+    )
+    return _style(fig, 540)

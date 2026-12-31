@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pandas as pd
 import streamlit as st
 
@@ -35,8 +37,11 @@ def brand_form(visit, brand, party):
     planned = min(visit["date"].date(), today) if visit["who"] == "Salesman" else today
     visited_on = a.date_input("Date of visit", old["visited_on"].date() if pd.notna(old.get("visited_on")) else planned,
                               max_value=max(today, planned), format="DD/MM/YYYY", key=f"visited|{key}")
-    next_date = b.date_input("Next date", old["next_date"].date() if pd.notna(old.get("next_date")) else None,
-                             format="DD/MM/YYYY", key=f"next|{key}")
+    saved_next = old["next_date"].date() if pd.notna(old.get("next_date")) else None
+    auto_next = (visited_on + timedelta(days=c.FOLLOWUP_DAYS)) if result in c.FOLLOWUP_STATUSES else None
+    next_date = b.date_input("Next date", saved_next or auto_next, format="DD/MM/YYYY", key=f"next|{key}")
+    if result in c.FOLLOWUP_STATUSES and saved_next is None:
+        st.caption(f"Auto-scheduled {c.FOLLOWUP_DAYS} days after visit (no order yet). You can change the date above.")
     reason, order, received = None, [], 0.0
     if result == c.NOT_INTERESTED:
         reason = st.selectbox("Reason for no", c.REASONS, placeholder="Choose a reason", key=f"reason|{key}",

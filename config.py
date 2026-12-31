@@ -20,6 +20,8 @@ NOT_VISITED, VISITED, INTERESTED, SAMPLE, ORDER, NOT_INTERESTED, CLOSED = STATUS
     "Not visited", "Visited", "Interested", "Sample given", "Order taken", "Not interested", "Closed - go again"]
 MET = {VISITED, INTERESTED, SAMPLE, ORDER, NOT_INTERESTED}  # a closed shop was not met
 KEEN = {INTERESTED, SAMPLE, ORDER}
+FOLLOWUP_STATUSES = {VISITED, INTERESTED, SAMPLE, CLOSED}
+FOLLOWUP_DAYS = 7
 REASONS = ["Price too high", "Already has a supplier", "No need now", "Quality or taste", "Wants credit", "Other"]
 
 # week: (first day, last day, planned visits, order target for both brands together)
@@ -43,6 +45,15 @@ LITRES_PER_15KG = 16.48
 
 PLACE_TYPES = ["Kirana and wholesale", "Departmental", "Namkeen and sweets", "Mess/tiffin/caterers",
                "Hostels", "Schools", "Canteens"]
+PLACE_COLORS = {
+    "Schools": "#2563EB",
+    "Kirana and wholesale": "#16A34A",
+    "Departmental": "#0D9488",
+    "Namkeen and sweets": "#EA580C",
+    "Mess/tiffin/caterers": "#DC2626",
+    "Hostels": "#9333EA",
+    "Canteens": "#475569",
+}
 PLACE_PATTERN = dict(zip(PLACE_TYPES, [
     r"kirana|wholesale", r"department", r"namkeen|sweet", r"mess|tiffin|cater", r"hostel", r"school", r"canteen"]))
 SUITS = {APPLE: ["Kirana and wholesale", "Namkeen and sweets", "Mess/tiffin/caterers", "Hostels"],

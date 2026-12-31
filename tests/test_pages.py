@@ -2,14 +2,16 @@
 from datetime import date
 
 import pytest
+from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
 
+import app as web_app
 import common
 import config as c
 import db
 
 SHOP = "S-2027-01-01-1"
-PAGES = ["app.py", *(f"pages/{p}.py" for p in ("1_Apple_Foods", "2_Peanutji", "3_Update", "4_Rates_and_margin"))]
+PAGES = [f"pages/{p}.py" for p in ("1_Apple_Foods", "2_Peanutji", "3_Update", "4_Rates_and_margin")]
 
 
 def open_page(page):
@@ -45,11 +47,18 @@ def test_each_dashboard_shows_its_own_value(plan):
     db.save_result(SHOP, c.APPLE, c.ORDER, [("Besan", "30 kg", 2, 2500, 5000)], party="Test shop 1", visited_on=date(2027, 1, 1))
     db.save_result(SHOP, c.PEANUTJI, c.ORDER, [("Filtered groundnut oil", "15 kg tin", 2, 3500, 7000)], party="Test shop 1",
                    visited_on=date(2027, 1, 1))
-    apple, peanut = html(open_page(PAGES[1])), html(open_page(PAGES[2]))
+    apple, peanut = html(open_page(PAGES[0])), html(open_page(PAGES[1]))
     assert "₹5,000" in apple and "₹7,000" not in apple and "<b>60</b>" in apple
     assert "₹7,000" in peanut and "₹5,000" not in peanut and "<b>33.0</b>" in peanut
-    home = html(open_page("app.py"))
-    assert "₹5,000" in home and "₹7,000" in home and "₹12,000" not in home
+    home = TestClient(web_app.app).get("/api/overview").json()["brands"]
+    assert {b: (home[b]["orders"], home[b]["order_value"]) for b in c.BRANDS} == {c.APPLE: (1, "₹5,000"), c.PEANUTJI: (1, "₹7,000")}
+
+
+def test_overview_without_a_plan_still_counts_shop_orders(folder):
+    client = TestClient(web_app.app)
+    assert client.get("/api/overview").json()["shops"]["orders"] == 0
+    client.post("/api/shop-visit", json={"place_id": "p1", "result": c.ORDER, "order_value": 4500})
+    assert client.get("/api/overview").json()["shops"] == {"visited": 1, "interested": 1, "orders": 1, "order_value": "₹4,500"}
 
 
 def field(widgets, key):
@@ -109,7 +118,7 @@ def test_google_shops_are_listed_for_the_right_brand_and_leave_the_counts_alone(
         "p1,Test Namkeen,Namkeen and sweets,Vijay Nagar,22.76,75.89,Store,,999,,,https://example.com,Web directory\n"
         "p2,Test Mart,Departmental,Vijay Nagar,22.76,75.89,Store,,0731 2,,,https://example.com,Shop's own website\n"
         "p3,Test School,Schools,Vijay Nagar,22.76,75.89,School,,0731 3,,,https://example.com,\"Open map data, check first\"\n")
-    shops = [open_page(p).dataframe[-1].value["Shop"].tolist() for p in PAGES[1:3]]
+    shops = [open_page(p).dataframe[-1].value["Shop"].tolist() for p in PAGES[:2]]
     assert shops == [["Test Namkeen"], ["Test Mart"]]
     page = open_page("pages/5_Market_and_contacts.py")
     assert dict(zip(page.dataframe[-1].value["Shop"], page.dataframe[-1].value["Phone"])) == {

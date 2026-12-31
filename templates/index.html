@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales in Indore — Apple Foods &amp; Peanutji</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --ink: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --apple: #d99a00;
+      --peanut: #8a4b1f;
+      --blue: #2563eb;
+      --green: #16a34a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    header {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      backdrop-filter: blur(8px);
+    }
+    .nav-wrap {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+    }
+    .brand-dots { display: flex; gap: 4px; }
+    .brand-dots span { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .tab-btn:hover { background: #f1f5f9; color: var(--ink); }
+    .tab-btn.active { background: var(--ink); color: #fff; }
+    main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .panel { display: none; animation: fadeSlideUp 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+    .panel.active { display: block; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      animation: fadeSlideUp 0.35s ease both;
+    }
+    .kpi:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.06); }
+    .kpi small { color: var(--muted); font-size: 0.8rem; display: block; }
+    .kpi b { font-size: 1.45rem; display: block; margin: 4px 0 2px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    select, input[type="text"], input[type="number"], input[type="date"] {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--ink);
+    }
+    .btn {
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      text-decoration: none;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+    }
+    .btn:hover { background: #f8fafc; transform: translateY(-1px); }
+    .btn-primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
+    .btn-green:hover { background: #15803d; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.18s ease;
+    }
+    .chip.off { opacity: 0.42; background: #f1f5f9; }
+    .chip-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    #map {
+      height: 560px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      z-index: 1;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; background: #f8fafc; position: sticky; top: 0; }
+    .table-wrap { max-height: 440px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: #334155;
+    }
+    .badge-order { background: #dcfce7; color: #166534; }
+    .badge-follow { background: #fef3c7; color: #92400e; }
+    .badge-no { background: #fee2e2; color: #991b1b; }
+    .step { margin: 0 0 12px; font-size: 1.05rem; }
+    .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+    .pick {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .pick:hover { border-color: #94a3b8; }
+    .pick:has(input:checked) { border-color: var(--blue); background: #eff6ff; }
+    .pick:has(input:focus-visible) { outline: 3px solid #93c5fd; }
+    .pick input { width: 18px; height: 18px; margin: 0; accent-color: var(--blue); }
+    .pick b { display: block; font-size: 0.95rem; }
+    .pick small, .hint { color: var(--muted); font-size: 0.85rem; }
+    .link-btn { border: 0; background: none; color: var(--blue); font-weight: 600; font-size: 0.88rem; cursor: pointer; padding: 4px 6px; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .big { padding: 13px 20px; font-size: 0.98rem; }
+    .done { margin-top: 14px; padding: 14px; border-radius: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; overflow-wrap: anywhere; }
+    .wrong { background: #fef2f2; border-color: #fecaca; }
+    #google-setup ol { padding-left: 20px; line-height: 1.75; font-size: 0.92rem; }
+    #google-setup input { flex: 1; min-width: 220px; }
+    @media (max-width: 640px) {
+      .tabs { flex-wrap: nowrap; overflow-x: auto; width: 100%; }
+      .tabs > * { flex: none; }
+      .kpis { grid-template-columns: 1fr 1fr; }
+      .big { width: 100%; justify-content: center; }
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #111827;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      z-index: 9999;
+      display: none;
+      animation: fadeSlideUp 0.25s ease;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-wrap">
+      <div class="brand-title">
+        <div class="brand-dots">
+          <span style="background: var(--apple)"></span>
+          <span style="background: var(--peanut)"></span>
+        </div>
+        Sales in Indore · Apple Foods &amp; Peanutji
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('map-tab', this)">Shop Map &amp; Sheet</button>
+        <button class="tab-btn" onclick="switchTab('download-tab', this)">Download Data</button>
+        <button class="tab-btn" onclick="switchTab('overview-tab', this)">Overview &amp; Follow-ups</button>
+        <button class="tab-btn" onclick="switchTab('route-tab', this)">Daily Route</button>
+        <button class="tab-btn" onclick="switchTab('market-tab', this)">Market &amp; Directory</button>
+        <a class="btn" href="/api/backup">Backup DB</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: COLOR-CODED MAP & SHAREABLE SALESMAN SHEET -->
+    <section id="map-tab" class="panel active">
+      <div class="kpis" id="map-kpis"></div>
+
+      <div class="card">
+        <div class="controls">
+          <input type="text" id="search-box" placeholder="Search shop name or area..." oninput="renderMap()" style="min-width:220px" />
+          <select id="area-select" onchange="zoomToArea()">
+            <option value="All Indore">All Indore</option>
+          </select>
+          <select id="color-mode" onchange="renderMap()">
+            <option value="category">Colour by: Category (Schools, Kirana, etc.)</option>
+            <option value="status">Colour by: Visit Status</option>
+          </select>
+          <label style="font-size:0.88rem; display:flex; align-items:center; gap:6px; cursor:pointer">
+            <input type="checkbox" id="phone-only" onchange="renderMap()" /> Only shops with phone
+          </label>
+        </div>
+
+        <div class="chip-row" id="category-chips"></div>
+        <div id="map"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-top:0">1. Shareable Sales Team Sheet (.xlsx)</h3>
+          <p style="color:var(--muted); font-size:0.9rem">
+            One tab for each category,
+            dropdowns for <i>Visited?</i> &amp; <i>Result</i>, and an automatic <b>+{{ followup_days }} day Follow-up Date</b> formula when no order is taken.
+          </p>
+          <div class="controls">
+            <button class="btn btn-primary" onclick="downloadSheet(false, this)">Download All Shops (.xlsx)</button>
+            <button class="btn" onclick="downloadSheet(true, this)">Download Current Map Filter (.xlsx)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0">2. Upload Filled Sheet from Sales Team</h3>
+          <p style="color:var(--muted); font-size:0.9rem">
+            Syncs <i>Visited?</i>, <i>Result</i>, <i>Order Value</i>, and <i>Notes</i>. Any visited shop without an order is auto-scheduled for a <b>{{ followup_days }}-day follow-up</b>.
+          </p>
+          <div class="controls">
+            <input type="file" id="sheet-upload" accept=".xlsx" />
+            <button class="btn btn-green" onclick="uploadSheet()">Sync Salesman Sheet</button>
+          </div>
+          <div id="upload-notes" class="hint" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD DATA BY CATEGORY -->
+    <section id="download-tab" class="panel">
+      <div class="card">
+        <div class="controls" style="justify-content:space-between">
+          <h3 class="step" style="margin:0">1. Choose one or more categories</h3>
+          <div>
+            <button class="link-btn" onclick="pickAll(true)">Select all</button>
+            <button class="link-btn" onclick="pickAll(false)">Clear</button>
+          </div>
+        </div>
+        <div class="picks" id="picks"></div>
+      </div>
+      <div class="card">
+        <h3 class="step">2. Download them together</h3>
+        <p id="pick-summary" style="margin:0 0 14px" aria-live="polite"></p>
+        <div class="controls" style="margin:0">
+          <button class="btn btn-green big" data-get onclick="getGoogleSheet(this)">Get Google Sheet link</button>
+          <button class="btn btn-primary big" data-get onclick="downloadFile('/api/pdf?types=' + pickedTypes(), this)">Download PDF</button>
+          <button class="btn big" data-get onclick="downloadFile('/api/sheet/download?types=' + pickedTypes(), this)">Download Excel</button>
+        </div>
+        <div id="google-link" class="done" style="display:none" aria-live="polite"></div>
+      </div>
+      <div class="card" id="google-setup" style="display:none">
+        <h3 class="step">Connect Google, one time only</h3>
+        <p class="hint" style="margin-top:0">Google makes sheets only with your permission. This takes about 3 minutes. After that, one click gives you a link.</p>
+        <ol>
+          <li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">a new Google script</a> and delete the text in it.</li>
+          <li><button class="link-btn" style="padding:0" onclick="copyText(GOOGLE_SCRIPT, 'Script copied')">Copy this script</button>, paste it there and save.</li>
+          <li>On the left, next to <b>Services</b>, press <b>+</b>, choose <b>Drive API</b> and press <b>Add</b>.</li>
+          <li>At the top right press <b>Deploy</b>, <b>New deployment</b>, and choose the type <b>Web app</b>.</li>
+          <li>Set <b>Execute as</b> to <b>Me</b> and <b>Who has access</b> to <b>Anyone</b>. Press <b>Deploy</b> and allow access.</li>
+          <li>Copy the <b>Web app</b> link and paste it here. Keep it private: it can add files to your Drive.</li>
+        </ol>
+        <div class="controls" style="margin:0">
+          <input type="text" id="google-url" aria-label="Web app link" placeholder="https://script.google.com/macros/s/.../exec" />
+          <button class="btn btn-primary" onclick="connectGoogle(this)">Connect</button>
+        </div>
+        <p id="google-error" role="alert" style="color:#b91c1c; margin:10px 0 0"></p>
+      </div>
+    </section>
+
+    <!-- TAB 2: OVERVIEW & 7-DAY FOLLOW-UP QUEUE -->
+    <section id="overview-tab" class="panel">
+      <div class="kpis" id="brand-kpis"></div>
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-top:0">Places by Buyer Type</h3>
+          <canvas id="placesChart" height="190"></canvas>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">Follow-ups Due ({{ followup_days }}-Day Rule)</h3>
+          <div class="table-wrap" id="followup-table"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">What Needs Attention</h3>
+        <div class="table-wrap" id="attention-table"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DAILY ROUTE PLANNER -->
+    <section id="route-tab" class="panel">
+      <div class="card">
+        <h3 style="margin-top:0">Daily Beat / Route Planner (Nearest-Neighbor GPS Order)</h3>
+        <div class="controls">
+          <select id="route-area"></select>
+          <input type="number" id="route-stops" value="10" min="2" max="20" style="width:90px" />
+          <label style="font-size:0.88rem; display:flex; align-items:center; gap:6px">
+            <input type="checkbox" id="route-unvisited" checked /> Only unvisited shops
+          </label>
+          <button class="btn btn-primary" onclick="loadRoute()">Build Route</button>
+          <a id="route-gmaps" class="btn btn-green" target="_blank" style="display:none">Open Multi-Stop Route in Google Maps</a>
+        </div>
+        <div class="table-wrap" id="route-table"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MARKET SIZE & DIRECTORY -->
+    <section id="market-tab" class="panel">
+      <div class="card">
+        <h3 style="margin-top:0">Market Size in Indore</h3>
+        <div class="table-wrap" id="market-table"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Shop Directory</h3>
+        <div class="table-wrap" id="directory-table"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const PLACE_COLORS = {{ place_colors | tojson }};
+    const PLACE_TYPES = {{ place_types | tojson }};
+    const STATUSES = {{ statuses | tojson }};
+    const FOLLOWUP_DAYS = {{ followup_days }};
+    const STATUS_COLORS = {
+      "Not visited": "#64748B",
+      "Visited": "#F59E0B",
+      "Interested": "#F59E0B",
+      "Sample given": "#D97706",
+      "Closed - go again": "#F97316",
+      "Order taken": "#16A34A",
+      "Not interested": "#DC2626"
+    };
+
+    const GOOGLE_SCRIPT = {{ google_script | tojson }};
+    let googleReady = {{ google_ready | tojson }};
+
+    let allShops = [];
+    let areaCenters = [];
+    let activeTypes = new Set(PLACE_TYPES);
+    let map, clusterGroup, placesChartInstance;
+
+    // Names come from Google Maps and uploaded sheets, so they are always shown as plain text
+    const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 3200);
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+      btn.classList.add("active");
+      if (id === "map-tab" && map) setTimeout(() => map.invalidateSize(), 150);
+    }
+
+    function initMap() {
+      map = L.map("map", { zoomControl: true }).setView([22.7196, 75.8577], 11);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(map);
+      clusterGroup = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 42 });
+      map.addLayer(clusterGroup);
+    }
+
+    function buildChips() {
+      const row = document.getElementById("category-chips");
+      row.innerHTML = "";
+      PLACE_TYPES.forEach(type => {
+        const count = allShops.filter(s => s.type === type).length;
+        const chip = document.createElement("div");
+        chip.className = "chip" + (activeTypes.has(type) ? "" : " off");
+        chip.innerHTML = `<span class="chip-dot" style="background:${PLACE_COLORS[type]}"></span>${type} (${count})`;
+        chip.onclick = () => {
+          if (activeTypes.has(type)) activeTypes.delete(type);
+          else activeTypes.add(type);
+          buildChips();
+          renderMap();
+        };
+        row.appendChild(chip);
+      });
+    }
+
+    function filteredShops() {
+      const q = document.getElementById("search-box").value.trim().toLowerCase();
+      const area = document.getElementById("area-select").value;
+      const phoneOnly = document.getElementById("phone-only").checked;
+      return allShops.filter(s => {
+        if (!activeTypes.has(s.type)) return false;
+        if (area !== "All Indore" && s.area !== area) return false;
+        if (phoneOnly && !s.phone) return false;
+        if (q && !(s.name.toLowerCase().includes(q) || s.area.toLowerCase().includes(q))) return false;
+        return true;
+      });
+    }
+
+    function zoomToArea() {
+      const area = document.getElementById("area-select").value;
+      if (area === "All Indore") {
+        map.flyTo([22.7196, 75.8577], 11, { duration: 0.8 });
+      } else {
+        const found = areaCenters.find(a => a.name === area);
+        if (found) map.flyTo([found.lat, found.lon], 13, { duration: 0.8 });
+      }
+      renderMap();
+    }
+
+    function renderMap() {
+      const list = filteredShops();
+      const mode = document.getElementById("color-mode").value;
+      clusterGroup.clearLayers();
+
+      list.forEach(s => {
+        const color = mode === "category" ? (PLACE_COLORS[s.type] || "#475569") : (STATUS_COLORS[s.visit_status] || "#64748B");
+        const marker = L.circleMarker([s.lat, s.lon], {
+          radius: 8,
+          fillColor: color,
+          color: "#ffffff",
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.9
+        });
+        const statusOpts = STATUSES.map(st => `<option value="${st}" ${st === s.visit_status ? "selected" : ""}>${st}</option>`).join("");
+        const popupHtml = `
+          <div style="min-width:220px; font-family:inherit">
+            <div style="font-weight:700; font-size:0.95rem; margin-bottom:2px">${esc(s.name)}</div>
+            <div style="font-size:0.8rem; color:#4b5563; margin-bottom:6px">${esc(s.type)} · ${esc(s.area)}</div>
+            ${s.phone ? `<div style="font-size:0.82rem; margin-bottom:4px">📞 <a href="tel:${esc(s.phone)}">${esc(s.phone)}</a></div>` : ""}
+            ${s.next_date ? `<div style="font-size:0.8rem; color:#b45309; margin-bottom:6px">Follow-up: <b>${esc(s.next_date)}</b></div>` : ""}
+            <div style="display:flex; gap:6px; margin-top:6px; align-items:center">
+              <select id="st-${esc(s.place_id)}" style="padding:4px 6px; font-size:0.8rem; flex:1">${statusOpts}</select>
+              <button onclick="quickSave('${esc(s.place_id)}')" style="padding:4px 8px; background:#2563eb; color:#fff; border:0; border-radius:6px; cursor:pointer; font-size:0.8rem">Save</button>
+            </div>
+            ${s.map ? `<div style="margin-top:6px"><a href="${esc(s.map)}" target="_blank" style="font-size:0.8rem">Open in Google Maps &rarr;</a></div>` : ""}
+          </div>
+        `;
+        marker.bindPopup(popupHtml);
+        clusterGroup.addLayer(marker);
+      });
+
+      const visitedCnt = allShops.filter(s => s.visit_status !== "Not visited").length;
+      const schoolsCnt = allShops.filter(s => s.type === "Schools").length;
+      const kiranaCnt = allShops.filter(s => s.type === "Kirana and wholesale").length;
+      document.getElementById("map-kpis").innerHTML = `
+        <div class="kpi"><small>Shown on map</small><b>${list.length}</b><small>of ${allShops.length} total shops</small></div>
+        <div class="kpi"><small>Schools (Blue)</small><b>${schoolsCnt}</b><small>Indore &amp; surroundings</small></div>
+        <div class="kpi"><small>Kirana &amp; Wholesale (Green)</small><b>${kiranaCnt}</b><small>Retail &amp; wholesale</small></div>
+        <div class="kpi"><small>Visited / Updated</small><b>${visitedCnt}</b><small>${allShops.length - visitedCnt} remaining</small></div>
+      `;
+      renderDirectory(list.slice(0, 200));
+    }
+
+    async function quickSave(placeId) {
+      const shop = allShops.find(s => s.place_id === placeId);
+      const result = document.getElementById(`st-${placeId}`).value;
+      const res = await fetch("/api/shop-visit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          place_id: placeId,
+          shop_name: shop.name,
+          category: shop.type,
+          area: shop.area,
+          result
+        })
+      });
+      if (!res.ok) return showToast("Not saved. Please try again.");
+      const data = await res.json();
+      if (data.ok) {
+        shop.visit_status = data.result;
+        shop.next_date = data.next_date || "";
+        showToast(data.next_date ? `Saved "${data.result}" · Follow-up set for ${data.next_date}` : `Saved "${data.result}"`);
+        renderMap();
+        loadOverview();
+      }
+    }
+
+    async function busy(btn, label, work) {
+      const old = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = label;
+      try { await work(); }
+      catch { showToast("The dashboard did not answer. Check that it is running."); }
+      btn.textContent = old;
+      btn.disabled = false;
+    }
+
+    function downloadFile(url, btn) {
+      return busy(btn, "Preparing...", async () => {
+        const res = await fetch(url);
+        if (!res.ok) return showToast((await res.json()).error || "Download failed");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(await res.blob());
+        a.download = res.headers.get("Content-Disposition").match(/filename="(.+)"/)[1];
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        showToast(`Downloaded ${a.download}`);
+      });
+    }
+
+    function downloadSheet(filteredOnly, btn) {
+      const params = filteredOnly ? "?" + new URLSearchParams({
+        types: [...activeTypes].join(","),
+        area: document.getElementById("area-select").value,
+        only_phone: document.getElementById("phone-only").checked
+      }) : "";
+      downloadFile("/api/sheet/download" + params, btn);
+    }
+
+    // ---- Download Data tab
+    const picked = () => [...document.querySelectorAll("#picks input:checked")].map(i => i.value);
+    const pickedTypes = () => encodeURIComponent(picked().join(","));
+
+    function buildPicks() {
+      document.getElementById("picks").innerHTML = PLACE_TYPES.map(type => {
+        const shops = allShops.filter(s => s.type === type);
+        return `<label class="pick"><input type="checkbox" value="${esc(type)}" onchange="showPicked()" />
+          <span class="chip-dot" style="background:${PLACE_COLORS[type]}"></span>
+          <span><b>${esc(type)}</b><small>${shops.length.toLocaleString()} shops, ${shops.filter(s => s.phone).length.toLocaleString()} with phone</small></span></label>`;
+      }).join("");
+      showPicked();
+    }
+
+    function pickAll(on) {
+      document.querySelectorAll("#picks input").forEach(i => { i.checked = on; });
+      showPicked();
+    }
+
+    function showPicked() {
+      const types = picked();
+      const count = allShops.filter(s => types.includes(s.type)).length;
+      document.getElementById("pick-summary").innerHTML = types.length
+        ? `<b>${count.toLocaleString()} shops</b> <span class="hint">${esc(types.join(" + "))}</span>`
+        : `<span class="hint">Nothing chosen yet. Choose a category above.</span>`;
+      document.querySelectorAll("[data-get]").forEach(b => { b.disabled = !types.length; });
+      document.getElementById("google-link").style.display = "none";
+    }
+
+    async function copyText(text, message) {
+      try { await navigator.clipboard.writeText(text); showToast(message); }
+      catch { prompt("Copy this:", text); }
+    }
+
+    function showSetup() {
+      const box = document.getElementById("google-setup");
+      box.style.display = "block";
+      box.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function postJson(url, body) {
+      return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    }
+
+    function getGoogleSheet(btn) {
+      if (!googleReady) return showSetup();
+      const types = picked();
+      return busy(btn, "Making your sheet...", async () => {
+        const res = await postJson("/api/google-sheet", { types });
+        const data = await res.json();
+        if (data.connect) { googleReady = false; return showSetup(); }
+        const box = document.getElementById("google-link");
+        box.style.display = "block";
+        box.classList.toggle("wrong", !res.ok);
+        box.innerHTML = res.ok
+          ? `<b>Your Google Sheet is ready: ${esc(types.join(" + "))}</b>
+             <p style="margin:6px 0 12px"><a href="${esc(data.url)}" target="_blank" rel="noopener">${esc(data.url)}</a></p>
+             <a class="btn btn-green" href="${esc(data.url)}" target="_blank" rel="noopener">Open sheet</a>
+             <button class="btn" data-url="${esc(data.url)}" onclick="copyText(this.dataset.url, 'Link copied')">Copy link</button>
+             <p class="hint" style="margin:10px 0 0">Only you can open it. To send it to your team, press Share in the sheet.</p>`
+          : `<b>No sheet was made.</b> ${esc(data.error)} <button class="link-btn" onclick="showSetup()">Show the Google steps</button>`;
+      });
+    }
+
+    function connectGoogle(btn) {
+      return busy(btn, "Checking...", async () => {
+        const res = await postJson("/api/google-connect", { url: document.getElementById("google-url").value });
+        document.getElementById("google-error").textContent = res.ok ? "" : (await res.json()).error;
+        if (!res.ok) return;
+        googleReady = true;
+        document.getElementById("google-setup").style.display = "none";
+        showToast("Google is connected. Press Get Google Sheet link.");
+      });
+    }
+
+    async function uploadSheet() {
+      const fileInput = document.getElementById("sheet-upload");
+      if (!fileInput.files.length) return showToast("Choose an .xlsx file first.");
+      const form = new FormData();
+      form.append("file", fileInput.files[0]);
+      const res = await fetch("/api/sheet/upload", { method: "POST", body: form });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(`Synced ${data.saved} shops (${data.followups} scheduled for +${FOLLOWUP_DAYS}d follow-up)`);
+        document.getElementById("upload-notes").innerHTML = data.notes.map(n => `<p>${esc(n)}</p>`).join("");
+        await loadShops();
+        await loadOverview();
+      } else {
+        showToast("Error: " + (data.error || "Upload failed"));
+      }
+    }
+
+    function renderDirectory(rows) {
+      const html = `<table><thead><tr><th>Shop</th><th>Category</th><th>Area</th><th>Phone</th><th>Status</th><th>Follow-up</th><th>Map</th></tr></thead><tbody>` +
+        rows.map(s => `<tr>
+          <td><b>${esc(s.name)}</b></td>
+          <td><span class="chip-dot" style="background:${PLACE_COLORS[s.type]}"></span> ${esc(s.type)}</td>
+          <td>${esc(s.area)}</td>
+          <td>${esc(s.phone || "—")}</td>
+          <td><span class="badge ${s.visit_status === "Order taken" ? "badge-order" : (s.visit_status === "Not interested" ? "badge-no" : (s.visit_status === "Not visited" ? "" : "badge-follow"))}">${esc(s.visit_status)}</span></td>
+          <td>${esc(s.next_date || "—")}</td>
+          <td>${s.map ? `<a href="${esc(s.map)}" target="_blank">Open</a>` : ""}</td>
+        </tr>`).join("") + `</tbody></table>`;
+      document.getElementById("directory-table").innerHTML = html;
+    }
+
+    async function loadRoute() {
+      const area = document.getElementById("route-area").value;
+      const stops = document.getElementById("route-stops").value;
+      const unvisited = document.getElementById("route-unvisited").checked;
+      const res = await fetch(`/api/route?area=${encodeURIComponent(area)}&max_stops=${stops}&unvisited_only=${unvisited}`);
+      if (!res.ok) return showToast("Choose between 1 and 20 stops.");
+      const data = await res.json();
+      const btn = document.getElementById("route-gmaps");
+      if (data.url) { btn.href = data.url; btn.style.display = "inline-flex"; }
+      else { btn.style.display = "none"; }
+
+      document.getElementById("route-table").innerHTML = data.stops.length ? (
+        `<table><thead><tr><th>Stop</th><th>Shop</th><th>Category</th><th>Phone</th><th>Status</th><th>Map</th></tr></thead><tbody>` +
+        data.stops.map(s => `<tr><td>${s.stop}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.type)}</td><td>${esc(s.phone || "—")}</td><td>${esc(s.status)}</td><td>${s.map ? `<a href="${esc(s.map)}" target="_blank">Open</a>` : ""}</td></tr>`).join("") +
+        `</tbody></table>`
+      ) : `<p style="padding:14px;color:var(--muted)">No matching shops in this area.</p>`;
+    }
+
+    async function loadOverview() {
+      const res = await fetch("/api/overview");
+      const data = await res.json();
+      const brandHtml = Object.entries(data.brands).map(([name, b]) => `
+        <div class="kpi" style="border-top:4px solid ${b.color}">
+          <small>${name}</small>
+          <b>${b.orders} Orders (${b.order_value})</b>
+          <small>${b.done}/${b.planned} visits · ${b.interested} interested</small>
+        </div>
+      `).join("") + `
+        <div class="kpi" style="border-top:4px solid var(--green)">
+          <small>Shops from the map and sales sheet</small>
+          <b>${data.shops.orders} Orders (${data.shops.order_value})</b>
+          <small>${data.shops.visited} visited · ${data.shops.interested} interested</small>
+        </div>`;
+      document.getElementById("brand-kpis").innerHTML = brandHtml;
+
+      document.getElementById("followup-table").innerHTML = data.followups.length ? (
+        `<table><thead><tr><th>Party</th><th>Category/Brand</th><th>Status</th><th>Due</th><th>Source</th></tr></thead><tbody>` +
+        data.followups.map(f => `<tr><td><b>${esc(f.Party)}</b></td><td>${esc(f["Brand / Category"])}</td><td><span class="badge badge-follow">${esc(f.Status)}</span></td><td>${esc(f.Due)}</td><td>${esc(f.Source)}</td></tr>`).join("") +
+        `</tbody></table>`
+      ) : `<p style="padding:14px;color:var(--muted)">No follow-ups due yet. Any visited shop without an order is auto-scheduled for +${FOLLOWUP_DAYS} days.</p>`;
+
+      document.getElementById("attention-table").innerHTML = data.attention.length ? (
+        `<table><thead><tr><th>Party</th><th>Brand</th><th>What is wrong</th><th>Next step</th></tr></thead><tbody>` +
+        data.attention.map(a => `<tr><td><b>${esc(a.Party)}</b></td><td>${esc(a.Brand)}</td><td>${esc(a["What is wrong"])}</td><td>${esc(a["What to do next"])}</td></tr>`).join("") +
+        `</tbody></table>`
+      ) : `<p style="padding:14px;color:var(--muted)">Nothing needs attention today.</p>`;
+
+      document.getElementById("market-table").innerHTML =
+        `<table><thead><tr><th>Category</th><th>Count</th><th>Details</th><th>Source</th></tr></thead><tbody>` +
+        data.market.map(m => `<tr><td><b>${esc(m.category)}</b></td><td>${m.count.toLocaleString()}</td><td>${esc(m.what)}</td><td><a href="${esc(m.link)}" target="_blank">${esc(m.source)}</a></td></tr>`).join("") +
+        `</tbody></table>`;
+
+      const ctx = document.getElementById("placesChart");
+      if (placesChartInstance) placesChartInstance.destroy();
+      placesChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: Object.keys(data.places_totals),
+          datasets: [{
+            label: "Places",
+            data: Object.values(data.places_totals),
+            backgroundColor: Object.keys(data.places_totals).map(t => PLACE_COLORS[t] || "#64748B"),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          animation: { duration: 600 },
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true } }
+        }
+      });
+    }
+
+    async function loadShops() {
+      const res = await fetch("/api/shops");
+      const data = await res.json();
+      allShops = data.shops;
+      areaCenters = data.areas;
+
+      const areaOpts = `<option value="All Indore">All Indore</option>` +
+        [...new Set(allShops.map(s => s.area))].sort().map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
+      document.getElementById("area-select").innerHTML = areaOpts;
+
+      const routeOpts = [...new Set(allShops.map(s => s.area))].sort().map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join("");
+      document.getElementById("route-area").innerHTML = routeOpts;
+
+      buildChips();
+      buildPicks();
+      renderMap();
+    }
+
+    (async () => {
+      initMap();
+      await loadShops();
+      await loadOverview();
+      await loadRoute();
+    })();
+  </script>
+</body>
+</html>

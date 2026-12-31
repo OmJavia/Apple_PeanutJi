@@ -1,7 +1,11 @@
 """Everything Om types into the dashboard. The Excel plan is never stored here."""
-import sqlite3
 from contextlib import closing
 from datetime import datetime
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
 
 import pandas as pd
 
@@ -24,12 +28,30 @@ CREATE TABLE IF NOT EXISTS product_costs (
     PRIMARY KEY (brand, product, pack));
 CREATE TABLE IF NOT EXISTS brand_targets (
     week INTEGER NOT NULL, brand TEXT NOT NULL, orders INTEGER NOT NULL CHECK (orders >= 0), PRIMARY KEY (week, brand));
+CREATE TABLE IF NOT EXISTS shop_visits (
+    place_id TEXT PRIMARY KEY, shop_name TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '',
+    area TEXT NOT NULL DEFAULT '', visited TEXT NOT NULL DEFAULT 'Not visited',
+    visited_on TEXT, result TEXT NOT NULL DEFAULT 'Not visited',
+    brand_discussed TEXT NOT NULL DEFAULT '', order_value REAL NOT NULL DEFAULT 0 CHECK (order_value >= 0),
+    reason_if_no TEXT, next_date TEXT, salesman TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS shop_rows_seen (place_id TEXT NOT NULL, row TEXT NOT NULL, PRIMARY KEY (place_id, row));
 """
 
 
+def _db_path():
+    if os.environ.get("VERCEL") or not os.access(c.DB_FILE.parent, os.W_OK):
+        tmp_db = Path("/tmp/sales.db")
+        if not tmp_db.exists() and c.DB_FILE.exists():
+            shutil.copy2(c.DB_FILE, tmp_db)
+        return tmp_db
+    return c.DB_FILE
+
+
 def connect():
-    c.DB_FILE.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(c.DB_FILE)
+    path = _db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(path)
     con.execute("PRAGMA foreign_keys = ON")
     con.executescript(SCHEMA)
     return closing(con)
@@ -98,3 +120,59 @@ def save_targets(targets):
             con.execute("DELETE FROM brand_targets WHERE week=? AND brand=?", (week, brand))
             if orders is not None:
                 con.execute("INSERT INTO brand_targets VALUES (?,?,?)", (week, brand, orders))
+
+
+def shop_visits():
+    df = table("shop_visits")
+    for col in ("visited_on", "next_date"):
+        df[col] = pd.to_datetime(df[col])
+    return df
+
+
+def shop_visit(place_id):
+    """The saved row of one shop, or {}."""
+    with connect() as con:
+        con.row_factory = sqlite3.Row
+        row = con.execute("SELECT * FROM shop_visits WHERE place_id=?", (place_id,)).fetchone()
+    return dict(row) if row else {}
+
+
+def shop_state(r):
+    """What a sheet row says about a shop, as text that can be compared."""
+    return json.dumps([float(r.get("order_value") or 0), *(r.get(k) or "" for k in (
+        "result", "visited_on", "next_date", "reason_if_no", "brand_discussed", "salesman", "note"))], ensure_ascii=False)
+
+
+def shop_rows_seen():
+    with connect() as con:
+        return set(con.execute("SELECT place_id, row FROM shop_rows_seen"))
+
+
+def save_shop_visits(rows):
+    """Upsert shop-level visit tracking rows from the salesman sheet or map.
+
+    Every state is remembered, so an old sheet that repeats it later can't undo a newer update.
+    """
+    if not rows:
+        return 0
+    stamp = now()
+    with connect() as con, con:
+        for r in rows:
+            con.execute(
+                """INSERT INTO shop_visits
+                   (place_id, shop_name, category, area, visited, visited_on, result, brand_discussed,
+                    order_value, reason_if_no, next_date, salesman, note, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT (place_id) DO UPDATE SET
+                   shop_name=excluded.shop_name, category=excluded.category, area=excluded.area,
+                   visited=excluded.visited, visited_on=excluded.visited_on, result=excluded.result,
+                   brand_discussed=excluded.brand_discussed, order_value=excluded.order_value,
+                   reason_if_no=excluded.reason_if_no, next_date=excluded.next_date,
+                   salesman=excluded.salesman, note=excluded.note, updated_at=excluded.updated_at""",
+                (r["place_id"], r.get("shop_name", ""), r.get("category", ""), r.get("area", ""),
+                 r.get("visited", "Not visited"), r.get("visited_on"), r.get("result", "Not visited"),
+                 r.get("brand_discussed", ""), float(r.get("order_value") or 0), r.get("reason_if_no"),
+                 r.get("next_date"), r.get("salesman", ""), r.get("note", ""), stamp))
+            con.executemany("INSERT OR IGNORE INTO shop_rows_seen VALUES (?,?)",
+                            {(r["place_id"], shop_state(r)), (r["place_id"], r.get("sheet_row") or shop_state(r))})
+    return len(rows)
