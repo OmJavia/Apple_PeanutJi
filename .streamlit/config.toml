@@ -1,0 +1,16 @@
+[theme]
+base = "light"
+primaryColor = "#8A4B1F"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F7F6F3"
+textColor = "#191919"
+
+[server]
+# Only this computer can open the dashboard. Change this when the salesman needs access.
+address = "localhost"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
