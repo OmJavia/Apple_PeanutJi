@@ -43,7 +43,7 @@ def _db_path():
     if os.environ.get("VERCEL") or not os.access(c.DB_FILE.parent, os.W_OK):
         tmp_db = Path("/tmp/sales.db")
         if not tmp_db.exists() and c.DB_FILE.exists():
-            shutil.copy2(c.DB_FILE, tmp_db)
+            shutil.copyfile(c.DB_FILE, tmp_db)  # not copy2: a copy of a read-only file must still be writable
         return tmp_db
     return c.DB_FILE
 
