@@ -262,7 +262,10 @@ def get_overview():
     }
 
     fups = analytics.followup_queue(plan["visits"], results, shop_visits, today)
-    todo = analytics.attention(plan["visits"], results, lines, targets, today)
+    todo = analytics.attention(plan["visits"], results, lines, targets, today).to_dict("records")
+    plan_wrong = [plan["missing"]] if plan["missing"] else plan["problems"]
+    todo = [{"Party": "Visit plan", "Brand": "Both", "What is wrong": text, "What to do next": "Check data/january_plan.xlsx"}
+            for text in plan_wrong] + todo
     market = [{"category": cat, "count": cnt, "what": what, "source": src, "link": lnk}
               for cat, cnt, what, src, lnk in c.MARKET]
 
@@ -272,7 +275,7 @@ def get_overview():
         "brands": brands_summary,
         "shops": shops_summary,
         "followups": fups.to_dict("records"),
-        "attention": todo.to_dict("records"),
+        "attention": todo,
         "market": market,
         "places_totals": places_totals,
     }

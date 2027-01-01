@@ -1,3 +1,8 @@
 # Customers' names, phones and addresses. The repository is public.
 data/sales.db*
 *.db
+data/backups/
+
+# Made again by Python
+__pycache__/
+.pytest_cache/

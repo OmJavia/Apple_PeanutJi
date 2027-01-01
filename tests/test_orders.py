@@ -348,6 +348,31 @@ def test_postgres_tables_are_closed_to_the_public_key(client):
     assert {name for name, in found} == set(db.TABLES)
 
 
+def test_postgres_connections_are_used_again_until_the_server_closes_them(client):
+    if not db.postgres_url():
+        pytest.skip("Only Postgres has this")
+    client.get("/orders")
+    with db.connect() as con:
+        first = con.execute("SELECT pg_backend_pid()").fetchone()
+    with db.connect() as con:
+        assert con.execute("SELECT pg_backend_pid()").fetchone() == first
+        import psycopg
+        with psycopg.connect(os.environ["TEST_DATABASE_URL"], autocommit=True) as admin:
+            for _, idle, _ in db._idle:
+                admin.execute("SELECT pg_terminate_backend(%s)", (idle.info.backend_pid,))
+            admin.execute("SELECT pg_terminate_backend(%s)", first)
+    assert client.get("/orders").status_code == 200
+
+
+def test_a_page_tries_a_waiting_alert_only_once(client, sent):
+    client.post("/api/orders/push/on", json=PHONE)
+    sent.fail = [503] * 5
+    order(client, (add(client, "A", 100, 5), 1))
+    assert len(sent.fail) == 2  # three tries with the order
+    client.get("/orders")
+    assert len(sent.fail) == 1 and not sent
+
+
 def test_products_come_from_the_rates_sheet_once(client, plan):
     added = client.post("/api/orders/products/from-rates").json()["added"]
     assert added == len(plan["rates"]) and client.post("/api/orders/products/from-rates").json()["added"] == 0

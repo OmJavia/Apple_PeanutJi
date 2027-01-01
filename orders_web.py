@@ -187,7 +187,7 @@ def service_worker():  # from the top of the site, so that it covers every page
 
 @router.get("/orders", response_class=HTMLResponse)
 def orders_page(request: Request, show: str = "All orders", before: Optional[int] = None):
-    push.send_waiting()
+    push.send_waiting(tries=1)  # a slow push service must not hold up the page
     show = show if show in orders.FILTERS else "All orders"
     found, older = orders.listing(show, before)
     return _page(request, "list", tab="Orders", show=show, orders=found, older=older, counts=orders.counts(), open=orders.OPEN)
@@ -223,7 +223,7 @@ def product_page(request: Request, product_id: int):
 
 @router.get("/orders/notifications", response_class=HTMLResponse)
 def notifications_page(request: Request):
-    push.send_waiting()
+    push.send_waiting(tries=1)  # a slow push service must not hold up the page
     return _page(request, "notifications", tab="Alerts", notifications=orders.notifications())
 
 

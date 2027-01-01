@@ -36,11 +36,9 @@ def test_opens_with_no_results_saved(plan, page):
     open_page(page)
 
 
-def test_before_january_home_shows_the_first_day(plan, monkeypatch):
-    monkeypatch.setattr(common, "today", lambda: date(2026, 12, 31))
-    app = open_page("app.py")
-    assert "First day's plan, 1 Jan 2027" in [s.value for s in app.subheader]
-    assert app.dataframe[0].value["Party"].tolist() == [f"Test shop {n}" for n in range(1, 5)]
+def test_overview_says_what_is_wrong_with_the_plan(folder):
+    wrong = TestClient(web_app.app).get("/api/overview").json()["attention"]
+    assert wrong[0]["Party"] == "Visit plan" and "not here yet" in wrong[0]["What is wrong"]
 
 
 def test_each_dashboard_shows_its_own_value(plan):

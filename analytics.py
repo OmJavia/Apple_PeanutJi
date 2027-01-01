@@ -5,7 +5,6 @@ from functools import lru_cache
 import pandas as pd
 
 import config as c
-import db
 import loader
 
 

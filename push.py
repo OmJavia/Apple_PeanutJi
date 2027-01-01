@@ -70,9 +70,9 @@ def remove_device(endpoint):
         con.execute("DELETE FROM push_devices WHERE endpoint=?", (endpoint,))
 
 
-def _send(device, message, tag):
+def _send(device, message, tag, tries=3):
     """(status, error): 'sent', 'gone' when the phone turned alerts off, 'failed', or 'waiting' to try again later."""
-    for wait in WAITS:
+    for wait in WAITS[:tries]:
         time.sleep(wait)
         try:
             webpush({"endpoint": device["endpoint"], "keys": {"p256dh": device["p256dh"], "auth": device["auth"]}},
@@ -93,7 +93,7 @@ def _send(device, message, tag):
     return "waiting", error
 
 
-def send_waiting():
+def send_waiting(tries=3):
     """Send every alert that has not gone out yet, once to each device. Never raises: the order is already saved.
 
     Called after each order and whenever Orders is opened, so an alert that failed is tried again.
@@ -115,7 +115,7 @@ def send_waiting():
             return
         with ThreadPoolExecutor(8) as pool:
             answers = list(pool.map(lambda j: _send(j, {"title": j["title"], "body": j["body"], "tag": j["number"],
-                                                        "url": f"/orders/{j['number']}", "unread": j["unread"]}, j["number"]), jobs))
+                                                        "url": f"/orders/{j['number']}", "unread": j["unread"]}, j["number"], tries), jobs))
         with db.writing() as con:
             for job, (status, error) in zip(jobs, answers):
                 con.execute("UPDATE push_deliveries SET status=?, error=?, updated_at=? WHERE notification_id=? AND endpoint=?",
