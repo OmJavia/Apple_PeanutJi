@@ -1,0 +1,35 @@
+{% extends "orders/base.html" %}
+{% from "orders/_icons.html" import icon %}
+{% block main %}
+<div class="head"><h1>Orders</h1><a class="btn blue" href="/orders/new">{{ icon("plus") }}New order</a></div>
+{% with quiet = true %}{% include "orders/_alerts.html" %}{% endwith %}
+<nav class="chips" aria-label="Filter">
+  {% for name, count in counts.items() %}
+  <a href="/orders?show={{ name | urlencode }}" {% if name == show %}aria-current="page"{% endif %}>{{ name }} ({{ count }})</a>
+  {% endfor %}
+</nav>
+<div class="card list orders">
+  {% if orders %}
+  <div class="line names"><span>Order</span><span>Customer</span><span>Date</span><span>Total</span><span>Items</span><span>Payment</span><span>Stock</span><span>Status</span></div>
+  {% for o in orders %}
+  <a class="line" href="/orders/{{ o.number }}/invoice">
+    <span class="hint" style="margin:0">{{ o.number }}</span>
+    <b>{{ o.customer }}</b>
+    <span class="hint" style="margin:0">{{ o.created_at | when }}</span>
+    <span class="end">{{ o.total | money }}</span>
+    <span class="wide">
+      <span class="badge">{{ o.lines }}<span class="phone">{{ "item" if o.lines == 1 else "items" }}</span></span>
+      <span class="badge {{ {'Paid': 'green', 'Part paid': 'amber'}.get(o.payment_status, '') }}">{{ o.payment_status }}</span>
+      {% if o.short %}<span class="badge red">{{ o.short }} short</span>
+      {% elif o.status in open %}<span class="badge green">Stock available</span>
+      {% else %}<span class="badge">{{ "Sent" if o.status == "Fulfilled" else "Released" }}</span>{% endif %}
+      <span class="badge {{ {'Fulfilled': 'green', 'Partially fulfilled': 'amber', 'Cancelled': ''}.get(o.status, 'blue') }}">{{ o.status }}</span>
+    </span>
+  </a>
+  {% endfor %}
+  {% else %}
+  <p class="empty">{{ "No orders yet. Press New order to make the first one." if show == "All orders" else "No orders here." }}</p>
+  {% endif %}
+</div>
+{% if older %}<a class="btn" href="/orders?show={{ show | urlencode }}&before={{ older }}">Older orders</a>{% endif %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "orders/base.html" %}
+{% block title %}Set up{% endblock %}
+{% block main %}
+<section class="card narrow" style="margin-top:8vh;max-width:620px">
+  <h1>Orders is not set up here yet</h1>
+  <p class="hint">Orders hold customers' names, phones and addresses, so this part stays closed until these are added to the project's environment variables:</p>
+  <ul>{% for name, why in need %}<li style="margin:10px 0"><b>{{ name }}</b><br />{{ why }}</li>{% endfor %}</ul>
+  <p class="hint">The steps are in README.md, under "Orders on your phone". Deploy again after adding them.</p>
+</section>
+{% endblock %}

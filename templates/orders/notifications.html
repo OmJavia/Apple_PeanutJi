@@ -1,0 +1,19 @@
+{% extends "orders/base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block main %}
+<div class="head"><h1>Alerts</h1>
+  {% if unread %}<button class="btn" onclick="press(this, async () => { await send('/api/orders/notifications/read'); location.reload(); })">Mark all as read</button>{% endif %}</div>
+{% include "orders/_alerts.html" %}
+<div class="card list">
+  {% for n in notifications %}
+  <a class="line {{ 'new' if not n.read_at }}" href="/orders/{{ n.number }}">
+    <b>{{ n.title }}</b><span class="hint" style="margin:0">{{ n.created_at | when }}</span>
+    <span class="wide stack">{{ n.body }}</span>
+    <span class="wide"><span class="badge {{ '' if n.read_at else 'blue' }}">{{ "Read" if n.read_at else "Unread" }}</span>
+      {% if n.sent %}<span class="badge green">Sent to {{ n.sent }} {{ "device" if n.sent == 1 else "devices" }}</span>{% endif %}
+      {% if n.not_sent %}<span class="badge red">{{ n.not_sent }} not sent{{ ": " ~ n.error if n.error }}</span>{% endif %}
+      {% if not n.sent and not n.not_sent %}<span class="badge amber">No device had alerts on</span>{% endif %}</span>
+  </a>
+  {% else %}<p class="empty">New orders will be listed here.</p>{% endfor %}
+</div>
+{% endblock %}

@@ -7,6 +7,7 @@ from typing import Optional
 from fastapi import FastAPI, File, Query, Request, UploadFile
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import pandas as pd
 from pydantic import BaseModel, Field
@@ -16,10 +17,14 @@ import config as c
 import db
 import downloads
 import loader
+import orders_web
 import sales_sheet
 
 app = FastAPI(title="Sales in Indore — Apple Foods & Peanutji")
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.middleware("http")(orders_web.lock)
+app.include_router(orders_web.router)
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 
@@ -275,12 +280,8 @@ def get_overview():
 
 @app.get("/api/backup")
 def download_backup():
-    path = db._db_path()
-    if not path.exists():
-        with db.connect():
-            pass
     return Response(
-        content=path.read_bytes(),
+        content=db.backup(),
         media_type="application/x-sqlite3",
         headers={"Content-Disposition": f'attachment; filename="sales_backup_{analytics.today()}.db"'},
     )

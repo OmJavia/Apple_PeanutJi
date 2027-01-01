@@ -1,0 +1,97 @@
+{% extends "orders/base.html" %}
+{% from "orders/_icons.html" import icon %}
+{% block title %}Invoice {{ o.number }}{% endblock %}
+{% block main %}
+<article class="card paper">
+  <div class="title">{{ icon("file") }}<h1>Invoice</h1>
+    <button class="btn no-print" onclick="print()" aria-label="Print">{{ icon("print") }}</button>
+    <a class="btn no-print" href="/api/orders/{{ o.number }}/pdf" download>PDF</a>
+  </div>
+  <div class="from">
+    <div><img src="/static/icon-192.png" alt="" />
+      <div><strong>{{ business.name }}</strong>
+        {% for text in (business.address, business.phone, business.email) if text %}<p>{{ text }}</p>{% endfor %}
+        {% if business.gstin %}<p>GSTIN {{ business.gstin }}</p>{% endif %}</div></div>
+    <div><div><strong>Order #{{ o.number }}</strong>
+      <p>{{ o.created_at | when }}</p>
+      <p>Status: <span class="badge {{ 'green' if o.status == 'Fulfilled' else 'amber' if o.status == 'Partially fulfilled' else 'blue' if o.open else '' }}">{{ o.status }}</span>
+        {% if o.open %}<span class="badge {{ 'red' if o.short_items else 'green' }}">{{ "Insufficient stock" if o.short_items else "Stock available" }}</span>{% endif %}</p>
+      <p>Payment: <span class="badge {{ {'Paid': 'green', 'Part paid': 'amber'}.get(o.payment_status, '') }}">{{ o.payment_status }}</span> {{ o.payment_method }}</p></div></div>
+  </div>
+
+  <section class="to">
+    <h2>{{ icon("person") }}Party details</h2>
+    <p><b>{{ o.customer }}</b></p>
+    {% if o.address %}<p>{{ o.address }}</p>{% endif %}
+    <p>{{ [o.city, o.state] | select | join(", ") }}{% if o.pin %} - {{ o.pin }}{% endif %}</p>
+    {% if o.phone %}<p><a href="tel:{{ o.phone }}">{{ o.phone }}</a></p>{% endif %}
+    {% if o.email %}<p><a href="mailto:{{ o.email }}">{{ o.email }}</a></p>{% endif %}
+    {% if o.gstin %}<p>GSTIN {{ o.gstin }}</p>{% endif %}
+  </section>
+
+  <table class="items">
+    <thead><tr><th scope="col">Item</th><th scope="col">Unit price</th><th scope="col">Ordered</th><th scope="col">Available stock</th><th scope="col">Total</th></tr></thead>
+    <tbody>
+    {% for i in o["items"] %}
+    <tr class="{{ 'short' if i.short }}">
+      <td class="what">{% if i.image %}<img class="thumb" src="{{ i.image }}" alt="" />{% else %}<span class="thumb">{{ icon("box") }}</span>{% endif %}
+        <span><b>{{ i.product }}</b><small>{{ i.pack }} · {{ i.brand }}</small></span></td>
+      <td data-label="Unit price">{{ i.price | money }}</td>
+      <td data-label="Ordered">{{ i.quantity }}</td>
+      <td data-label="Available stock" class="stock">
+        {% if o.open and i.need %}{{ i.available }}{% if i.sent %} <small class="hint">({{ i.sent }} already sent)</small>{% endif %}
+        {% if i.short %}<span class="badge red">{{ icon("warn") }}SHORT BY {{ i.short | units | upper }}</span>{% else %}<span class="badge green">● AVAILABLE</span>{% endif %}
+        {% elif o.status == "Cancelled" %}<span class="badge">Cancelled</span>
+        {% else %}<span class="badge green">{{ i.sent }} sent</span>{% endif %}</td>
+      <td data-label="Total" class="total"><b>{{ i.line | money }}</b></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="totals">
+    <div><span>Subtotal</span><span>{{ o.subtotal | money }}</span></div>
+    <div class="{{ 'off' if o.discount }}"><span>Discount</span><span>{{ "-" if o.discount }}{{ o.discount | money }}</span></div>
+    <div><span>Taxes (GST)</span><span>{{ o.tax | money }}</span></div>
+    {% if o.shipping %}<div><span>Shipping</span><span>{{ o.shipping | money }}</span></div>{% endif %}
+    <div class="grand"><span>Grand total</span><span>{{ o.total | money }}</span></div>
+  </div>
+
+  {% if o.short_items %}
+  <section class="alarm" role="alert">
+    <h2>{{ icon("warn") }}NOT ENOUGH STOCK!</h2>
+    {% for i in o.short_items %}<p>{{ i | shortage }}</p>{% endfor %}
+  </section>
+  {% endif %}
+  {% if o.note %}<p class="hint" style="margin-top:16px">Note: {{ o.note }}</p>{% endif %}
+  <p class="thanks">Thank you for your order!</p>
+</article>
+
+<section class="card no-print">
+  {% if o.open %}
+  <h2>What is next</h2>
+  <div class="row">
+    {% if o.status == "Order received" %}<button class="btn blue" onclick="act(this, 'process')">Start processing</button>{% endif %}
+    {% if o.ready %}<button class="btn green" onclick="act(this, 'send')">{{ "Send what is in stock (" ~ (o.ready | units) ~ ")" if o.short_items else "Mark as sent" }}</button>{% endif %}
+    <button class="btn red" onclick="act(this, 'cancel')">Cancel order</button>
+  </div>
+  {% if o.short_items %}<p class="hint">This order stays open until every unit is sent. New stock goes to the oldest order first. <a href="/orders/products">Add stock</a></p>{% endif %}
+  {% endif %}
+  <h2 {% if o.open %}style="margin-top:20px"{% endif %}>Payment</h2>
+  <div class="row">
+    <select id="pay-status" aria-label="Payment status" style="width:auto;margin:0">{% for s in payment_statuses %}<option {{ "selected" if s == o.payment_status }}>{{ s }}</option>{% endfor %}</select>
+    <select id="pay-method" aria-label="Payment method" style="width:auto;margin:0">{% for m in payment_methods %}<option value="{{ m }}" {{ "selected" if m == o.payment_method }}>{{ m or "No method" }}</option>{% endfor %}</select>
+    <button class="btn" onclick="pay(this)">Save payment</button>
+  </div>
+</section>
+{% endblock %}
+{% block script %}<script>
+  const url = "/api/orders/{{ o.number }}", sent = {{ o.sent }};
+  const ASK = {
+    send: {{ ("Send " ~ (o.ready | units) ~ " now? They leave your stock.") | tojson }},
+    cancel: sent ? `${sent} units were already sent. Cancel only if they came back: they go back into your stock. Cancel this order?`
+                 : "Cancel this order? Its stock becomes free for other orders."
+  };
+  const act = (btn, action) => (!ASK[action] || confirm(ASK[action])) && press(btn, async () => { await send(url + "/status", { action }); location.reload(); });
+  const pay = btn => press(btn, async () => { await send(url + "/payment", { status: $("pay-status").value, method: $("pay-method").value }); location.reload(); });
+</script>{% endblock %}

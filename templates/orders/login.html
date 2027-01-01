@@ -1,0 +1,14 @@
+{% extends "orders/base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block main %}
+<section class="card narrow" style="margin-top:12vh">
+  <img src="/static/icon-192.png" alt="" width="60" height="60" />
+  <h1 style="margin:10px 0 16px">Sign in</h1>
+  <form method="post" action="/login" class="fields" style="grid-template-columns:1fr">
+    <input type="hidden" name="next" value="{{ next }}" />
+    <label>Password<input name="secret" type="password" autocomplete="current-password" required autofocus /></label>
+    {% if wrong %}<p role="alert" style="color:var(--red);margin:0">That password is not right.</p>{% endif %}
+    <button class="btn blue big">Sign in</button>
+  </form>
+</section>
+{% endblock %}

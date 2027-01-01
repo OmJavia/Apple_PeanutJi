@@ -245,6 +245,7 @@
         <button class="tab-btn" onclick="switchTab('overview-tab', this)">Overview &amp; Follow-ups</button>
         <button class="tab-btn" onclick="switchTab('route-tab', this)">Daily Route</button>
         <button class="tab-btn" onclick="switchTab('market-tab', this)">Market &amp; Directory</button>
+        <a class="btn btn-primary" href="/orders">Orders</a>
         <a class="btn" href="/api/backup">Backup DB</a>
       </div>
     </div>
@@ -512,6 +513,7 @@
               <select id="st-${esc(s.place_id)}" style="padding:4px 6px; font-size:0.8rem; flex:1">${statusOpts}</select>
               <button onclick="quickSave('${esc(s.place_id)}')" style="padding:4px 8px; background:#2563eb; color:#fff; border:0; border-radius:6px; cursor:pointer; font-size:0.8rem">Save</button>
             </div>
+            <div style="margin-top:8px"><a href="/orders/new?shop=${encodeURIComponent(s.place_id)}" style="font-size:0.85rem; font-weight:600">New order for this shop</a></div>
             ${s.map ? `<div style="margin-top:6px"><a href="${esc(s.map)}" target="_blank" style="font-size:0.8rem">Open in Google Maps &rarr;</a></div>` : ""}
           </div>
         `;

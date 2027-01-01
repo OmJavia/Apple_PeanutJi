@@ -1,0 +1,26 @@
+{% extends "orders/base.html" %}
+{% from "orders/_icons.html" import icon %}
+{% block title %}{{ o.number }}{% endblock %}
+{% block main %}
+<section class="card received narrow">
+  <svg class="party" viewBox="0 0 330 104" aria-hidden="true">
+    <g fill="none" stroke-width="7" stroke-linecap="round">
+      <path stroke="#1cb5a3" d="M34 34l7 5M100 12q-6 6 2 10t0 10"/><path stroke="#f5b301" d="M66 26l8 6M92 70l7-9M234 72q7-8 12 0t12-2"/>
+      <path stroke="#3b82f6" d="M48 62h9M246 24q4-10 12-12M292 56h8"/><path stroke="#f5b301" d="M280 30l7-4"/></g>
+    <circle cx="165" cy="52" r="48" fill="#0b8a38"/><path d="M143 53l15 16 30-32" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <h1>{{ "NEW ORDER RECEIVED!" if o.status == "Order received" else o.status | upper }}</h1>
+  <p class="hint">#{{ o.number }} · {{ o.customer }}</p>
+  <p class="hint" style="margin-top:14px">Order amount</p>
+  <div class="amount">{{ o.total | money }}</div>
+  <div class="sum">{{ icon("box") }}{{ o["items"] | length }} {{ "Item" if o["items"] | length == 1 else "Items" }}<span>{{ o.total | money }}</span></div>
+  <ul>
+    {% for i in o["items"][:4] %}<li><span>{{ i.product }} {{ i.pack }} × {{ i.quantity }}</span><b>{{ i.line | money }}</b></li>{% endfor %}
+    {% if o["items"] | length > 4 %}<li class="hint">and {{ o["items"] | length - 4 }} more</li>{% endif %}
+  </ul>
+  {% if o.short_items %}
+  <div class="strip red" role="alert">{{ icon("warn") }}{{ o.short_items | length }} {{ "ITEM HAS" if o.short_items | length == 1 else "ITEMS HAVE" }} INSUFFICIENT STOCK</div>
+  {% elif o.open %}<div class="strip green">All items are in stock</div>{% endif %}
+  <a class="btn blue big" href="/orders/{{ o.number }}/invoice">{{ icon("file") }}VIEW INVOICE</a>
+</section>
+{% endblock %}

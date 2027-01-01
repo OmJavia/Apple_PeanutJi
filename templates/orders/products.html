@@ -1,0 +1,21 @@
+{% extends "orders/base.html" %}
+{% from "orders/_icons.html" import icon %}
+{% block title %}Products{% endblock %}
+{% block main %}
+<div class="head"><h1>Products and stock</h1><div class="row">
+  <button class="btn" onclick="press(this, async () => { const { added } = await send('/api/orders/products/from-rates'); if (added) location.reload(); else toast('Everything in the Rates sheet is already here.'); })">Bring in from Rates sheet</button>
+  <a class="btn blue" href="/orders/products/new">{{ icon("plus") }}Add product</a></div></div>
+<div class="card list">
+  {% for p in products %}
+  <a class="line" href="/orders/products/{{ p.id }}">
+    <span><b>{{ p.product }} {{ p.pack }}</b><span class="hint" style="display:block">{{ p.brand }}</span></span>
+    <span class="end">{{ p.price | money if p.price else "No price yet" }}</span>
+    <span class="wide">
+      <span class="badge {{ 'red' if p.free == 0 else 'amber' if p.free <= p.low_at else 'green' }}">{{ "None free" if p.free == 0 else "Low: " ~ p.free ~ " free" if p.free <= p.low_at else p.free ~ " free" }}</span>
+      <span class="badge">{{ p.on_hand }} in stock</span>
+      {% if p.reserved %}<span class="badge blue">{{ p.reserved }} kept for orders</span>{% endif %}
+    </span>
+  </a>
+  {% else %}<p class="empty">No products yet. Bring them in from the Rates sheet, or add one.</p>{% endfor %}
+</div>
+{% endblock %}

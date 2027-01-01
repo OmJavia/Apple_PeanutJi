@@ -1,0 +1,77 @@
+{% extends "orders/base.html" %}
+{% block title %}{{ p.product if p else "New product" }}{% endblock %}
+{% block main %}
+<div class="head"><h1>{{ p.product ~ " " ~ p.pack if p else "New product" }}</h1><a class="btn" href="/orders/products">All products</a></div>
+{% if p %}
+<section class="card"><h2>Stock</h2>
+  <p class="row"><span class="badge {{ 'red' if p.free == 0 else 'amber' if p.free <= p.low_at else 'green' }}">{{ p.free }} free</span>
+    <span class="badge">{{ p.on_hand }} in stock</span><span class="badge blue">{{ p.reserved }} kept for orders</span></p>
+  <form class="fields" onsubmit="saveStock(event)">
+    <label>What happened<select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
+    <label><span id="how-many">How many units came in</span><input name="quantity" type="number" min="0" max="1000000" step="1" inputmode="numeric" required /></label>
+    <label class="full">Note (if any)<input name="note" maxlength="300" /></label>
+    <div><button class="btn green" id="stock-save">Save stock</button></div>
+  </form>
+</section>
+{% endif %}
+<section class="card"><h2>Details</h2>
+  <form class="fields" onsubmit="saveProduct(event)">
+    <label class="full">Product<input name="product" required maxlength="80" value="{{ p.product if p }}" /></label>
+    <label>Brand<select name="brand">{% for b in brands %}<option {{ "selected" if p and p.brand == b }}>{{ b }}</option>{% endfor %}</select></label>
+    <label>Pack<input name="pack" required maxlength="30" placeholder="5 L, 15 kg tin" value="{{ p.pack if p }}" /></label>
+    <label>Selling price for one pack, before GST (₹)<input name="price" type="number" min="0.01" step="0.01" inputmode="decimal" value="{{ '%.2f' % (p.price / 100) if p and p.price }}" /></label>
+    <label>GST (%)<input name="gst" type="number" min="0" max="100" step="0.01" inputmode="decimal" required value="{{ '%g' % p.gst if p else 0 }}" /></label>
+    <label>Warn when this few are free<input name="low_at" type="number" min="0" max="1000000" step="1" inputmode="numeric" required value="{{ p.low_at if p else 5 }}" /></label>
+    <label>Photo (if any)<input type="file" accept="image/*" onchange="photo(this)" /></label>
+    <div class="row full"><img class="thumb" id="thumb" alt="Photo of the product" {% if p and p.image %}src="{{ p.image }}"{% else %}hidden{% endif %} />
+      <button class="btn blue" id="save">Save product</button></div>
+  </form>
+</section>
+{% if p %}
+<section class="card"><h2>Stock history</h2>
+  <div class="scroll"><table class="moves">
+    <thead><tr><th>When</th><th>What</th><th>In stock</th><th>Kept for orders</th><th>Order or note</th></tr></thead>
+    <tbody>{% for m in p.moves %}<tr><td>{{ m.created_at | when }}</td><td>{{ m.kind }}</td>
+      <td>{{ "%+d" % m.on_hand_change if m.on_hand_change }}</td><td>{{ "%+d" % m.reserved_change if m.reserved_change }}</td>
+      <td>{% if m.number %}<a href="/orders/{{ m.number }}/invoice">{{ m.number }}</a>{% endif %} {{ m.note }}</td></tr>
+      {% else %}<tr><td colspan="5" class="hint">Nothing yet. Save the stock you have now.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}
+{% block script %}<script>
+  let image = {{ (p.image if p else "") | tojson }};
+  const id = {{ (p.id if p else none) | tojson }};
+
+  async function photo(input) { // made small here, so it fits in the database and on the invoice
+    try {
+      const picture = await createImageBitmap(input.files[0]), side = Math.min(picture.width, picture.height), canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 200;
+      const pen = canvas.getContext("2d");
+      pen.fillStyle = "#fff";
+      pen.fillRect(0, 0, 200, 200);
+      pen.drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, 200, 200);
+      image = $("thumb").src = canvas.toDataURL("image/jpeg", 0.8);
+      $("thumb").hidden = false;
+    } catch { toast("This photo can't be opened. Choose a JPG or PNG."); }
+  }
+
+  function saveProduct(event) {
+    event.preventDefault();
+    const typed = Object.fromEntries(new FormData(event.target));
+    press($("save"), async () => {
+      const done = await send("/api/orders/products/save", { ...typed, price: typed.price || null, image, id });
+      location.href = `/orders/products/${done.id}`;
+    });
+  }
+
+  const HOW = { "Received": "How many units came in", "Damaged or lost": "How many units were lost", "Count corrected": "How many units are in the shop now" };
+  document.querySelector("[name=kind]")?.addEventListener("change", e => { $("how-many").textContent = HOW[e.target.value]; });
+  function saveStock(event) {
+    event.preventDefault();
+    press($("stock-save"), async () => {
+      await send(`/api/orders/products/${id}/stock`, { ...Object.fromEntries(new FormData(event.target)), seen: {{ p.on_hand if p else 0 }} });
+      location.reload();
+    });
+  }
+</script>{% endblock %}

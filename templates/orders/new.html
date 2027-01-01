@@ -1,0 +1,103 @@
+{% extends "orders/base.html" %}
+{% from "orders/_icons.html" import icon %}
+{% block title %}New order{% endblock %}
+{% block main %}
+<div class="head"><h1>New order</h1></div>
+{% if not products | selectattr("price") | list %}
+<section class="card"><h2>Add your products first</h2><p class="hint">An order needs at least one product with a price.</p>
+  <p><a class="btn blue" href="/orders/products">Open Products</a></p></section>
+{% else %}
+<form id="order" onsubmit="saveOrder(event)">
+  <section class="card"><h2>Party details</h2>
+    <div class="fields">
+      <label class="full">Customer or shop name<input name="customer" required maxlength="120" list="known" autocomplete="off" value="{{ start.customer }}" onchange="fill(this.value)" /></label>
+      <datalist id="known">{% for k in customers %}<option value="{{ k.customer }}">{{ k.phone }}</option>{% endfor %}</datalist>
+      <label class="full">Address<input name="address" maxlength="300" value="{{ start.address }}" /></label>
+      <label>City<input name="city" maxlength="300" value="{{ city }}" /></label>
+      <label>State<input name="state" maxlength="300" value="{{ state }}" /></label>
+      <label>PIN code<input name="pin" inputmode="numeric" pattern="\d{6}" title="6 numbers" /></label>
+      <label>Phone<input name="phone" type="tel" pattern="\+?[\d\s\(\)\-]{7,20}" title="A phone number" value="{{ start.phone }}" /></label>
+      <label>Email (if any)<input name="email" type="email" maxlength="200" /></label>
+      <label>GSTIN (if any)<input name="gstin" pattern="\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]" title="15 letters and numbers" maxlength="15" oninput="this.value = this.value.toUpperCase()" /></label>
+    </div>
+  </section>
+  <section class="card"><h2>Products</h2>
+    <div id="picks"></div>
+    <button type="button" class="btn" onclick="addPick()">{{ icon("plus") }}Add product</button>
+  </section>
+  <section class="card"><h2>Amount and payment</h2>
+    <div class="fields">
+      <label>Discount (₹)<input name="discount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" oninput="check()" /></label>
+      <label>Shipping (₹)<input name="shipping" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" oninput="check()" /></label>
+      <label>Payment<select name="payment_status">{% for s in payment_statuses %}<option>{{ s }}</option>{% endfor %}</select></label>
+      <label>Method<select name="payment_method">{% for m in payment_methods %}<option value="{{ m }}">{{ m or "Not chosen" }}</option>{% endfor %}</select></label>
+      <label class="full">Note<input name="note" maxlength="1000" /></label>
+    </div>
+    <div class="totals" id="totals" aria-live="polite"></div>
+    <p class="strip red" id="problem" role="alert" hidden></p>
+  </section>
+  <button class="btn blue big" id="save">Save order</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block script %}{% if products | selectattr("price") | list %}<script>
+  const PRODUCTS = {{ products | tojson }}, CUSTOMERS = {{ customers | tojson }}, form = $("order");
+  let place = {{ (start.place_id or none) | tojson }}, timer, asked = 0;
+
+  function addPick() {
+    const row = document.createElement("div");
+    row.className = "pick";
+    row.innerHTML = `<label>Product<select required onchange="check()"><option value="">Choose</option>` + PRODUCTS.map(p =>
+      `<option value="${p.id}" ${p.price ? "" : "disabled"}>${esc(p.product)} ${esc(p.pack)} (${esc(p.brand)})${p.price ? "" : ", no price yet"}</option>`).join("") +
+      `</select></label><label>Quantity<input type="number" required min="1" max="1000000" step="1" inputmode="numeric" value="1" oninput="check()" /></label>
+      <button type="button" class="btn" aria-label="Remove this product" onclick="this.parentNode.remove(); check()">{{ icon("close") }}</button><div class="told"></div>`;
+    $("picks").append(row);
+  }
+
+  function fill(name) {
+    const known = CUSTOMERS.find(k => k.customer === name);
+    if (!known) return;
+    for (const [key, value] of Object.entries(known)) if (form.elements[key]) form.elements[key].value = value ?? "";
+    place = known.place_id;
+  }
+
+  const rows = () => [...document.querySelectorAll(".pick")];
+  const lines = () => rows().map(r => ({ product_id: Number(r.querySelector("select").value), quantity: Number(r.querySelector("input").value) }));
+  const amounts = () => ({ discount: form.elements.discount.value || "0", shipping: form.elements.shipping.value || "0" });
+
+  function check() { clearTimeout(timer); timer = setTimeout(preview, 250); }
+  async function preview() {
+    const mine = ++asked, items = lines().filter(l => l.product_id && Number.isInteger(l.quantity) && l.quantity > 0);
+    rows().forEach(r => { r.querySelector(".told").textContent = ""; });
+    $("totals").textContent = "";
+    $("problem").hidden = true;
+    if (!items.length) return;
+    try {
+      const data = await send("/api/orders/preview", { items, ...amounts() });
+      if (mine !== asked) return; // a newer answer is on its way
+      data.items.forEach(i => {
+        rows().find(r => Number(r.querySelector("select").value) === i.product_id).querySelector(".told").innerHTML =
+          `<b>${esc(i.line)}</b><span>${i.available} available</span>` + (i.short ? `<span class="badge red">SHORT BY ${i.short} ${i.short === 1 ? "UNIT" : "UNITS"}</span>` : `<span class="badge green">● AVAILABLE</span>`);
+      });
+      const t = data.totals;
+      $("totals").innerHTML = `<div><span>Subtotal</span><span>${esc(t.subtotal)}</span></div><div><span>Discount</span><span>-${esc(t.discount)}</span></div>
+        <div><span>Taxes (GST)</span><span>${esc(t.tax)}</span></div><div><span>Shipping</span><span>${esc(t.shipping)}</span></div>
+        <div class="grand"><span>Grand total</span><span>${esc(t.total)}</span></div>`;
+    } catch (error) {
+      if (mine !== asked) return;
+      $("problem").textContent = error instanceof TypeError ? "No connection." : error.message;
+      $("problem").hidden = false;
+    }
+  }
+
+  function saveOrder(event) {
+    event.preventDefault();
+    if (!rows().length) return toast("Add at least one product.");
+    press($("save"), async () => {
+      const done = await send("/api/orders", { ...Object.fromEntries(new FormData(form)), ...amounts(), items: lines(),
+        place_id: place, request_id: {{ request_id | tojson }} }); // the same id on a second try, so it is never saved twice
+      location.replace(done.url);
+    });
+  }
+  addPick();
+</script>{% endif %}{% endblock %}

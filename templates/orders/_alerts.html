@@ -1,0 +1,35 @@
+<section class="card" id="alerts" hidden {{ "data-quiet" if quiet }}>
+  <div data-state="off" hidden>
+    <h2>Get new orders on this device</h2>
+    <p class="hint">Each new order arrives like a WhatsApp message, also when the phone is locked or this app is closed.</p>
+    <div class="row" style="margin-top:14px">
+      <button class="btn blue" onclick="turnOn(this)">Turn on order alerts</button>
+      <button class="btn" data-install hidden onclick="install(this)">Install the app</button>
+    </div>
+  </div>
+  <div data-state="ios" hidden>
+    <h2>Get new orders on this iPhone</h2>
+    <p class="hint">iPhones allow alerts only from an app on the Home Screen. It takes a minute:</p>
+    <ol>
+      <li>Open this page in <b>Safari</b> and tap the <b>Share</b> button.</li>
+      <li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open <b>Orders</b> from the Home Screen and tap <b>Turn on order alerts</b>.</li>
+    </ol>
+  </div>
+  <div data-state="blocked" hidden>
+    <h2>Alerts are blocked on this device</h2>
+    <p class="hint"><b>iPhone:</b> Settings, Notifications, Orders, Allow Notifications.
+      <b>Android:</b> hold the Orders icon, App info, Notifications, or in Chrome: the sign next to the address, Permissions. Then open this page again.</p>
+  </div>
+  <div data-state="unsupported" hidden>
+    <h2>This browser can't receive order alerts</h2>
+    <p class="hint">Open the site's https address in Chrome on Android, or in Safari on an iPhone with iOS 16.4 or newer. Private windows can't receive alerts.</p>
+  </div>
+  <div data-state="on" hidden>
+    <h2>Order alerts are on for this device</h2>
+    <div class="row">
+      <button class="btn" onclick="testAlert(this)">Send a test alert</button>
+      <button class="btn red" onclick="turnOff(this)">Turn off</button>
+    </div>
+  </div>
+</section>

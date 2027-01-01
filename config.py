@@ -9,6 +9,7 @@ PLAN_FILE = DATA / "january_plan.xlsx"
 DB_FILE = DATA / "sales.db"
 TZ = ZoneInfo("Asia/Kolkata")
 GOOGLE_SHEET = "https://docs.google.com/spreadsheets/d/1NPpUG4Y28buP7iOVim0fmLSvVyKED7rd-hUFXF42nmw/edit"  # the shared plan
+SITE = "https://applepeanutji.vercel.app"  # who sends the order alerts: Apple and Google ask for an address
 
 APPLE, PEANUTJI = "Apple Foods", "Peanutji"
 BRANDS = [APPLE, PEANUTJI]
@@ -42,6 +43,10 @@ OM_TYPES = [  # first match wins
 ]
 
 LITRES_PER_15KG = 16.48
+
+# Printed at the top of every invoice. Lines left empty are not printed. The logo is static/icon-192.png
+BUSINESS = {"name": "Apple Foods & Peanutji", "address": "", "phone": "", "email": "", "gstin": ""}
+CITY, STATE = "Indore", "Madhya Pradesh"  # filled in on a new order, and can be changed there
 
 PLACE_TYPES = ["Kirana and wholesale", "Departmental", "Namkeen and sweets", "Mess/tiffin/caterers",
                "Hostels", "Schools", "Canteens"]
